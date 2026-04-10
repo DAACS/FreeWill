@@ -1,0 +1,27 @@
+# What Works Clearinghouse Standards Rubric
+
+```{r wwc-rubric, echo=FALSE, results='asis'}
+out_format <- knitr::opts_knit$get("rmarkdown.pandoc.to") # looking for latex
+align <- NULL
+# if(out_format == 'latex') {
+#   # align <- c("L{0.75in}", rep("L{1.8in}", 3))
+# 	align <- c("L{0.5in}", "L{2.0in}", rep("L{1.0in}", 6))
+#   # align <- 'l'
+# }
+rubric <- readxl::read_excel('../Tables/wwc_rubric.xlsx')
+options(knitr.kable.NA = '')
+# rubric[is.na(rubric)] <- ''
+apa_table(
+  rubric,
+  # caption = "What Works Clearinghouse Standards Rubric",
+  # Need to comment the align parameter for Word output
+  align = align,
+  # , note = ""
+  escape = TRUE,
+  placement = 'hp',
+  landscape = TRUE,
+  font_size = 'small'
+)
+```
+
+\clearpage

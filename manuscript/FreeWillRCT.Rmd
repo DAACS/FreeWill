@@ -1,0 +1,747 @@
+---
+title             : "Free Will as an Obstacle to Randomize Control Trials"
+shorttitle        : "Free Will and RCTs"
+author: 
+  - name          : "Jason Bryer"
+    affiliation   : "1"
+    corresponding : yes    # Define only one corresponding author
+    address       : "119 W 31st St, New York, NY 10001"
+    email         : "jason.bryer@cuny.edu"
+  - name          : "Angela Lui"
+    affiliation   : "1"
+  - name          : "Piet Wesling"
+    affiliation   : "2"
+  - name          : "Heidi Andrade"
+    affiliation   : "2"
+affiliation:
+  - id            : "1"
+    institution   : "City University of New York, School of Professional Studies"
+  - id            : "2"
+    institution   : "University of Albany, State University of New York"
+authornote: |
+    DAACS was developed under grants P116F150077 and R305A210269from the U.S. Department of Education. However, the contents do not necessarily represent the policy of the U.S. Department of Education, and you should not assume endorsement by the Federal Government.
+# abstract: |
+keywords          : "randomized control trial, causal inference"
+# wordcount         : "X"
+appendix          : 
+  - "daacs_implementation.Rmd"
+  - "wwc_rubric.Rmd"
+  - "psa_balance.Rmd"
+bibliography      : ["references.bib"]
+floatsintext      : no
+figsintext        : no
+figurelist        : no
+tablelist         : no
+footnotelist      : nofe
+linenumbers       : no
+mask              : no
+draft             : no
+documentclass     : "apa6"
+classoption       : "man"
+# output            : papaja::apa6_pdf
+output            : papaja::apa6_word
+editor_options: 
+  chunk_output_type: console
+header-includes: 
+  - \usepackage{array}
+  - \newcolumntype{L}[1]{>{\raggedright\let\newline\\\arraybackslash\hspace{0pt}}m{#1}}
+  - \newcolumntype{C}[1]{>{\centering\let\newline\\\arraybackslash\hspace{0pt}}m{#1}}
+  - \newcolumntype{R}[1]{>{\raggedleft\let\newline\\\arraybackslash\hspace{0pt}}m{#1}}
+  - \usepackage{setspace}
+  - \usepackage{pdflscape}
+  - \AtBeginEnvironment{tabular}{\singlespacing}
+  - \AtBeginEnvironment{lltable}{\singlespacing}
+  - \AtBeginEnvironment{tablenotes}{\doublespacing}
+  - \captionsetup[table]{font={stretch=1.5}}
+  - \captionsetup[figure]{font={stretch=1.5}}
+  - \usepackage{caption}
+  - \usepackage{graphicx}
+  - \usepackage{siunitx}
+  - \usepackage[normalem]{ulem}
+  - \usepackage{colortbl}
+  - \usepackage{multirow}
+  - \usepackage{hhline}
+  - \usepackage{calc}
+  - \usepackage{tabularx}
+  - \usepackage{threeparttable}
+  - \usepackage{wrapfig}
+  - \usepackage{adjustbox}
+  - \usepackage{hyperref}
+---
+
+
+```{r setup, include = FALSE}
+library("papaja")
+library("ggplot2")
+library("dplyr")
+library("huxtable")
+library("dplyr")
+library("psych")
+library("PSAgraphics")
+
+# report_latex_dependencies() # Add these to the header-includes above
+
+out_format <- knitr::opts_knit$get("rmarkdown.pandoc.to") # looking for latex
+if(is.null(out_format)) {
+	out_format <- ''
+}
+
+r_refs("references.bib")
+ggplot2::theme_set(ggplot2::theme_minimal())
+
+load('../data/daacs-ec.rda')
+```
+
+```{r analysis-preferences, include=FALSE}
+# Seed for random number generation
+set.seed(2112)
+knitr::opts_chunk$set(
+	cache.extra = knitr::rand_seed,
+	out.width = '100%',
+	warning = FALSE,
+	message = FALSE,
+	error = FALSE
+)
+
+print_p_value <- function(p, threshold = 0.01, digits = 2, ...) {
+	if(p < threshold) {
+		return(paste0("p < ", threshold))
+	} else {
+		return(paste0("p = ", round(p, digits = digits, ...)))
+	}
+}
+```
+
+```{r rct-simulation, echo = FALSE}
+set.seed(2112)
+pop.mean <- 100
+pop.sd <- 15
+pop.es <- .2
+n <- 30
+thedata <- data.frame(
+	id = 1:30,
+	center = rnorm(n, mean = pop.mean, sd = pop.sd),
+	stringsAsFactors = FALSE
+)
+val <- pop.sd * pop.es / 2
+thedata$placebo <- thedata$center - val
+thedata$treatment <- thedata$center + val
+thedata$diff <- thedata$treatment - thedata$placebo
+thedata$RCT_Assignment <- sample(c('placebo', 'treatment'), n, replace = TRUE)
+thedata$RCT_Value <- as.numeric(apply(thedata, 1, 
+					FUN = function(x) { return(x[x['RCT_Assignment']]) }))
+tab.out <- psych::describeBy(thedata$RCT_Value, group = thedata$RCT_Assignment, mat = TRUE, skew = FALSE)
+
+sim.diff <- numeric(1000)
+for(i in seq_along(sim.diff)) {
+	treats <- sample(c(T,F), n, replace = TRUE)
+	sim.diff[i] <- mean(thedata[treats,]$treatment) - mean(thedata[!treats,]$placebo)
+}
+
+p1 <- ggplot(thedata) + 
+	geom_segment(aes(x = placebo, xend = treatment, y = id, yend = id)) +
+	geom_point(aes(x = placebo, y = id), color = 'blue') +
+	geom_point(aes(x = treatment, y = id), color = 'red') +
+	ylab('') + xlab('Outcome') +
+	xlim(pop.mean - 3 * pop.sd, pop.mean + 3 * pop.sd) +
+	theme(axis.text.y = element_blank()) +
+	ggtitle(paste0('True Counterfactual Difference = ', mean(thedata$diff)))
+p1b <- p1 +
+	geom_vline(xintercept = mean(thedata$treatment), color = 'red') +
+	geom_vline(xintercept = mean(thedata$placebo), color = 'blue')
+p2 <- ggplot(thedata, aes(x = RCT_Value, color = RCT_Assignment, y = id)) +
+	geom_point() +
+	scale_color_manual(values = c('placebo' = 'blue', 'treatment' = 'red')) +
+	theme(legend.position = 'none') +
+	ylab('') + xlab('Outcome') +
+	xlim(pop.mean - 3 * pop.sd, pop.mean + 3 * pop.sd) +
+	theme(axis.text.y = element_blank()) +
+	ggtitle('Observed values in an RCT')
+p2b <- p2 + 
+	geom_vline(data = tab.out, aes(xintercept = mean, color = group1)) +
+	ggtitle(paste0('RCT Difference = ', round(diff(tab.out$mean), digits = 2)))
+```
+
+```{r wwc-setup, results='hide', warning=FALSE, message=FALSE, error=FALSE}
+studies <- read.csv('../data-raw/WWC-export-archive-2025-Jul-23-133436/Studies.csv')
+
+wwc <- read.csv('../data/WWC-export-archive-2025-Jul-06-190323/Interventions_Studies_And_Findings.csv') |>
+	dplyr::mutate(
+		s_Study_Design = dplyr::recode(s_Study_Design,
+									   `Randomized controlled trial` = "Randomized Controlled Trial")
+	) |>
+	dplyr::mutate(
+		s_Study_Design = dplyr::na_if(s_Study_Design, '')
+	)
+
+# NOTE: We can limit our analysis to higher ed by s_Grade_PS
+# wwc <- wwc[!is.na(wwc$s_Grade_PS),]
+
+rct <- wwc |>
+	# dplyr::select('s_StudyID', "ReviewID", "i_InterventionID", "i_Intervention_Name", "i_Protocol", "i_Protocol_Version",
+	# 	   "i_Outcome_Domain", "i_NumStudiesMeetingStandards", "i_NumStudiesEligible",
+	# 	   'i_Delivery_Method_Individual', 'i_Delivery_Method_School', 'i_Delivery_Method_Small_Group',
+	# 	   'i_Delivery_Method_Whole_Class', 'i_Sample_Size_Intervention',
+	# 	   'i_Effectiveness_Rating', 's_Study_Design', 's_Study_Rating',
+	# 	   'f_Effect_Size_Study', 'f_Effect_Size_WWC', 'f_p_Value_Study', 'f_p_Value_WWC', 'f_Is_Statistically_Significant',
+	# 	   'f_L1_Unit_of_Analysis', 's_Purpose_of_Review', 'f_Outcome_Sample_Size',
+	# 	   's_Publication', 's_Publication_Date',
+	# 	   's_Citation'
+	# ) |>
+	dplyr::filter(s_Study_Design %in% c('Randomized controlled trial', 'Randomized Controlled Trial'))
+
+n_studies <- nrow(wwc)
+n_pubs <- length(unique(wwc$s_Citation))
+
+# TODO: Need to figure out why i_Effectiveness_Rating is not set for many studies that meet without reservations (7481)
+#       Maybe look at the f_Effect_Size_WWC and p-value variables instead.
+# table(wwc$i_Effectiveness_Rating, wwc$s_Study_Rating)
+# wwc |> filter(s_Study_Rating == 'Meets WWC standards without reservations' &
+# 			  i_Effectiveness_Rating == '') |> View()
+
+# describe(rct$f_Outcome_Sample_Size)
+# rct |> filter(f_Outcome_Sample_Size > 100000) |> View()
+# rct |> filter(f_Effect_Size_WWC > 6) |> View()
+# ggplot(rct, aes(f_Outcome_Sample_Size)) + geom_histogram()
+# describe(rct$f_Effect_Size_WWC)
+# rct |> 
+# 	filter(abs(f_Effect_Size_WWC) < 6) |>
+# 	ggplot(aes(f_Effect_Size_WWC)) + 
+# 		geom_histogram(binwidth = 0.2)
+
+```
+
+```{r daacs-setup, include=FALSE}
+load('../data/daacs-ec.rda')
+ec.ps.formu <- TreatCCS100 ~ Age + MilitaryStudent + ENGLISH_LANGUAGE_NATIVE +
+	EMPLOYMENT_STATUS + First_Generation + GENDER +
+	ETHNICITY + INCOME_RANGE_CODE + DIVISION_CODE +
+	Initial_TRANSFER_CREDITS_EARNED
+
+daacs.ec$TreatCCS100 <- daacs.ec$TreatLevels %in% c('Assessment Only', 'Feedback', 'Control-CCS100')
+table(daacs.ec$TreatLevels, daacs.ec$TreatCCS100, useNA = 'ifany')
+# table(daacs.ec$TreatCCS100, useNA = 'ifany')
+lr_out <- glm(ec.ps.formu, data = daacs.ec, family = binomial(link = 'logit'))
+# summary(lr_out)
+# table(daacs.ec$TreatLevels, useNA = 'ifany')
+
+daacs.ec.treat <- daacs.ec[daacs.ec$Treat,]
+daacs.ec.control <- daacs.ec[!daacs.ec$Treat,]
+
+lr_out_treat <- glm(ec.ps.formu, data = daacs.ec.treat, family = binomial(link='logit'))
+lr_out_control <- glm(ec.ps.formu, data = daacs.ec.control, family = binomial(link = 'logit'))
+control_predict <- predict(lr_out_treat, newdata = daacs.ec.control, type = 'response')
+# hist(control_predict)
+# table(control_predict > 0.5, daacs.ec.control$TreatCCS100, useNA = 'ifany') |> print() |> prop.table()
+# anova(lr_out_treat, lr_out_control)
+
+
+# lr_interaction <- glm(update.formula(ec.ps.formu, ~ . + Treat), data = daacs.ec, family = binomial(link = 'logit'))
+# summary(lr_interaction)
+
+```
+
+
+# Introduction
+
+Randomized control trials (RCT) are considered to be the *gold standard* for estimating causality. Over the last decade the Department of Education, Institute of Education Science (IES) and the National Center for Education Statistics (NCES) have placed increasing value to studies using RCTs. However, when conducting research in applied settings using an RCT design can often result in intervention implementations that do not represent how it would be implemented in a non-study environment. This paper will explore the prevalence of RCTs in education research by using data from the What Works Clearinghouse (WWC) as well as describing our experience implementing seven RCTs across five institutions. In particular, how the choices of students, instructors, and administrators can impact the ability to estimate causal effects with an RCT. Lastly, we will show how propensity score analysis may provide more meaningful insight into the estimation of treatment effects.
+
+
+## Randomized Control Trials
+
+To begin, it is important to recognize that an RCT is merely a method that *estimates* a causal effect, or more technically the *counterfactual*. In education, for example, what we really want to know is if there will be a difference in a student's performance on Y at time X (see Figure \@ref(fig:introduction-causality)). However, in reality, we can never observe the true counterfactual because unlike the Marvel cinematic universe, the multiverse does not exist! @Holland1986 referred to this as the *fundamental problem of causality*. The RCT presumes that if we randomly place individuals into condition A or B that any difference observed in the outcomes must be the effect of the difference between condition A and B (often referred to as treatment and control) because all other differences between individuals should balance out.
+
+```{r introduction-causality, echo=FALSE, fig.cap='Theoretical Causal Model'}
+knitr::include_graphics('../Figures/Causality.png')
+```
+
+To further illustrate this, consider a sample of size `r n` where individuals have a base measurement of `r pop.mean` and standard deviation `r pop.sd` (we choose this to mimic IQ). We stimulate that the true causal effect of `r pop.es * pop.sd` (Cohen's d = `r pop.es`) and that the treatment effect is homogeneous. This would be a small effect size according to @Cohen2013. The left side of Figure \@ref(fig:causal-simulation) represents the true counterfactuals. The blue dots represent the individual's score in the control condition and the red dots represent their score in the treatment condition. The difference between any red and blue dot is `r pop.es * pop.sd`, hence the average difference across all individuals is `r pop.es * pop.sd`. When we implement an RCT we only observe one measure for each individual. The right plot in Figure \@ref(fig:causal-simulation) represents one possible RCT.
+
+```{r causal-simulation, echo=FALSE, fig.cap='Estimated differences for full counterfactual model and one RCT.', fig.height=3.5}
+cowplot::plot_grid(p1, p2b)
+```
+
+For this particular RCT the estimated causal effect would be `r round(diff(tab.out$mean), digits = 2)` which is a particularly poor estimate of the stipulated causal effect. Of course this highlights the need for replicating causal studies. Figure \@ref(fig:rctc) represents the distribution causal effects by estimating 1,000 RCTs from our sample of size `r n`. As expected according to the central limit theorem, the average causal effect across many RCTs very closely approximates the true causal effect. Additionally it should be noted that approximately `r round(100* sum(sim.diff < 0) / length(sim.diff))`% of the RCTs would indicate a negative causal effect.
+
+```{r rctc, echo=FALSE, fig.height = 2.5, fig.cap = 'Distribution of differences across many RCTs'}
+ggplot(data.frame(x = sim.diff), aes(x = x)) + 
+	geom_histogram(alpha = 0.5, bins = 20) +
+	geom_vline(xintercept = mean(thedata$diff), color = 'red') +
+	geom_vline(xintercept = mean(sim.diff)) +
+	xlab('RCT Different') + ylab('Count')
+```
+
+
+## RCT Critiques
+
+We are not aiming to present new or unique arguments against RCTs. Such arguments have been made elsewhere (Connolly et al., 2018; Morrison, 2001; Parra & Edwards, 2024). But in summary, RCTs—and their status as a gold standard—fail both in theory and in practice to overcome substantial premises. For example, theoretically, they rely on idealized conditions such as perfect randomization, blind implementation, and minimal attrition. Practically, they also rely on cost-effective sampling and well-trained educators to implement them. Yet these conditions are often not achieved in the field, especially in education, where interventions are not done under controlled laboratory conditions (Dawson et al., 2018). Additionally, As a result, both internal and external validity of RCTs is frequently compromised, and their ability to inform meaningful educational policy becomes limited (Parra & Edwards, 2024).
+
+More crucially, and central to our argument, RCTs falter not only due to technical imperfections, but because they underestimate the social and agentic nature of educational settings (Gale, 2018; Kaplan et al., 2020). Students, teachers, and institutions are not passive recipients of interventions—they act, adapt, and interpret. Free will is not a variable to be controlled, but a force that shapes outcomes in unpredictable ways. Participants may predict their group assignment and alter their engagement, or lack thereof, accordingly. This disrupts the assumptions of blinding and stable treatment effects. Chaos, complexity, and social theories remind us that similar inputs can yield vastly different outputs depending on local conditions (Morrison, 2001; Parra & Edwards, 2024)—an insight that RCTs, with their positivist preference for standardized implementation and measurement, are poorly equipped to incorporate (Cohen et al., 2011; Parra & Edwards, 2024). This problem is aggravated under the tension between RCT as the gold standard and the “fitness for purpose” (Morrison, 2001, p. 71) argument. Ironically, the control mechanisms that make RCTs appealing also strip away the very context that gives interventions meaning. When free will and social dynamics are treated as noise rather than signal, the result is a method that may tell us what worked—but not why, for whom, or whether it will work again.
+
+
+## What Works Clearninghouse (WWC)
+
+The WWC is a central source of scientific evidence on education programs, products, practices, and policies in the United States. Established by the U.S. Department of Education's Institute of Education Sciences, the WWC reviews existing research using rigorous standards to determine what works in education. It evaluates studies for their methodological quality and provides ratings on the effectiveness of various educational interventions, from early childhood programs to adult education initiatives. The clearinghouse aims to help educators, policymakers, researchers, and the public make evidence-based decisions by providing accessible summaries of research findings and practice guides that translate research into actionable recommendations for improving student outcomes. We have summarized the important features of the WWC Version 5.0 Procedures and Standards Handbook as a rubric in Appendix A.
+
+
+## The Diagnostic Assessment and Achievement of College Skills (DAACS)
+
+DAACS (Authors, 2025) is a suite of technological and social supports designed to optimize student learning. Students complete assessments in self-regulated learning, writing, mathematics, and reading comprehension; receive immediate results in terms of one, two, or three dots (representing developing, emerging, and mastering levels, respectively); and are presented with personalized feedback and links to open educational resources. DAACS was developed under two different U.S. Department of Education grants, both of which had expectations that the study design would bee the WWC standards without reservations. Under these two grants, the DAACS team has implemented seven RCTs across five different institutions.
+
+
+## Research Questions
+
+1. Are RCTs well implemented according to WWC?
+
+2. What are the challenges of implementing a large scale RCT for DAACS?
+
+3. Are their alternatives to RCTs that provide similar estimates?
+
+
+# Methods
+
+
+## WWC Standards
+
+To address research question one we will provide descriptive statistics from studies evaluated by the WWC. The WWC has evaluated `r prettyNum(n_studies, big.mark=',')` studies across `r prettyNum(n_pubs, big.mark=',')` publications. `r round(100 * nrow(rct) / nrow(wwc), digits = 1)`% of the studies used an RCT. This study will explore the percentage of studies evaluated by the WWC that meet the WWC standards without reservation. Additionally, we will explore whether there is a difference in whether there are statistically significant effects for RCTs that meet the standards without reservation as compared to RCTs implemented with reservation as well as non-RCT studies.
+
+
+## Experience from DAACS studies
+
+A systematic review of seven RCTs across five institutions to estimate the effects of DAACS will be conducted. We will present the results of these studies according the WWC standards. These studies were conducted in an applied setting where DAACS was a requirement within an orientation course, part of student enrollment (separate from orientation), or embedded within a fist semester experience course. In addition to the WWC standards, variation in student experience (i.e. dosage) with the intervention will be explored. 
+
+For research question three we will conduct propensity score analysis for one DAACS study where there happened to be selection bias in both the assigned-to-treatment and assigned-to-control groups in addition to selection bias in the treatment group with regard to dosage.
+
+
+# Results
+
+
+## Results of WWC Evaluations
+
+
+The WWC has evaluated `r prettyNum(nrow(studies), big.mark = ',')` studies published between 1984 and 2024^[Data can be downloaded from https://ies.ed.gov/ncee/WWC/StudyFindings]. Approximately 7% were RCTs (see Figure \@ref(fig:wwc-evaluations-by-design)). Figure \@ref(fig:wwc-standards-by-study-design) provides the WWC evaluation of the study by whether study used an RCT or not. 
+
+
+
+```{r wwc-evaluations-by-design, echo=FALSE, fig.height=3.0, fig.width=8, fig.cap='Study designs of WWC evaluations'}
+studies[studies$Study_Design == '',]$Study_Design <- 'Other design'
+studies[studies$Study_Design == 'Randomized controlled trial',]$Study_Design <- 'Randomized Controlled Trial'
+# table(studies$Study_Rating, studies$Study_Design, useNA = 'ifany')
+
+ggplot(studies, aes(x = Study_Design)) +
+	geom_bar(position = 'dodge') +
+	geom_text(
+		aes(label = paste0(round(100 * after_stat(count) / sum(after_stat(count)), digits = 1), '%')),
+		stat="count", 
+		position = position_dodge(width = 1),
+		hjust = -.1, size = 4
+	) +
+	scale_fill_brewer('Study Rating', type = 'qual', palette = 2) +
+	scale_y_continuous(expand = expansion(add = c(0, 200))) +
+	coord_flip() +
+	xlab('')
+
+# ggplot(studies, aes(fill = Study_Rating, x = Study_Design)) +
+# 	geom_bar(position = 'dodge') +
+# 	scale_fill_brewer('Study Rating', type = 'qual', palette = 2) +
+# 	coord_flip() +
+# 	xlab('')
+```
+
+```{r wwc-standards-by-study-design, echo=FALSE, fig.height=4.5, fig.width=8, fig.cap='WWC evaluations by study design'}
+studies$is_rct <- studies$Study_Design == 'Randomized Controlled Trial'
+ggplot(studies, aes(x = Study_Rating, fill = is_rct)) +
+	geom_bar(position = 'dodge') +
+	geom_text(
+		aes(label = paste0(round(100 * after_stat(count) / sum(after_stat(count)), digits = 1), '%')),
+		stat="count", 
+		position = position_dodge(width = 1),
+		hjust = -.1, size = 4
+	) +
+	scale_fill_brewer('Is RCT', type = 'qual', palette = 2) +
+	scale_y_continuous(expand = expansion(add = c(0, 200))) +
+	coord_flip() +
+	xlab('')
+```
+
+```{r wwc-meet-standards, eval=FALSE, echo=FALSE, fig.cap='Results of WWC study evaluations', fig.height=4.5, fig.width=10}
+wwc$s_Study_Design <- gsub(" Design", "", wwc$s_Study_Design)
+wwc |>
+  dplyr::filter(s_Study_Rating %in% c('Meets WWC standards without reservations',
+                               'Meets WWC standards with reservations')) |>
+  ggplot(aes(x = s_Study_Rating, fill = s_Study_Design)) +
+  geom_bar(position = 'dodge') +
+	geom_text(
+		aes(label = paste0(round(100 * after_stat(count) / sum(after_stat(count)), digits = 1), '%')),
+		stat="count", 
+		position = position_dodge(width = 1),
+		hjust = -.1, size = 4
+	) +
+  scale_fill_brewer('Study Design', type = 'qual', palette = 2) +
+	scale_y_continuous(expand = expansion(add = c(0, 10000))) +
+  xlab('') +
+  ggtitle('Results of WWC study evaluations') +
+  coord_flip() +
+  theme(legend.position = 'bottom')
+```
+
+The WWC will evaluate each outcome within a study. Of the `r prettyNum(length(unique(wwc$s_StudyID)), big.mark=',')` studies that received a full review, there were `r prettyNum(nrow(wwc), big.mark = ',')` separate outcomes evaluated; `r prettyNum(nrow(rct), big.mark = ',')` (`r round(nrow(rct) / nrow(wwc) * 100, digits = 2)`%) of which were an RCT. Figure \@ref(fig:wwc-meet-standards) presents the WWC evaluations by study design. `r round(sum(wwc$s_Study_Rating == 'Meets WWC standards without reservations') / nrow(wwc) * 100, digits = 1)`% of studies meet the WWC standards without reservations with 71.7% of them using an RCT design.
+
+
+```{r wwc-effectiveness-setup, echo=FALSE, results='hide'}
+wwc_effectiveness <- wwc |>
+	dplyr::filter(!s_Study_Design %in% c('Randomized controlled trial', 'Randomized Controlled Trial')) |>
+	dplyr::filter(!i_Effectiveness_Rating %in% c('N/A')) |>
+	dplyr::mutate(i_Effectiveness_Rating = dplyr::across('i_Effectiveness_Rating', stringr::str_replace, pattern = '^$', replacement = 'Not Measured')[,1,drop=TRUE]) |>
+  dplyr::mutate(
+      effect = dplyr::case_match(
+        i_Effectiveness_Rating,
+        "Potentially Positive Effects" ~ "Positive",
+        "Potentially Negative Effects" ~ "Negative",
+        "Positive Effects" ~ "Positive",
+        "Negative Effects" ~ "Negative",
+        "Not Measured" ~ "Not Measured",
+        "No Discernible Effects" ~ "Null",
+        "Mixed Effects" ~ "Null",
+        # "" ~ "Not Measured",
+        "N/A" ~ "Null"
+  )) |>
+  dplyr::mutate(
+    effect = factor(effect, levels = c('Negative', 'Null', 'Positive', 'Not Measured')),
+    i_Effectiveness_Rating = factor(i_Effectiveness_Rating, levels = unique(wwc$i_Effectiveness_Rating))
+  )
+
+rct_effectiveness <- rct |>
+	dplyr::filter(!i_Effectiveness_Rating %in% c('N/A')) |>
+	dplyr::mutate(i_Effectiveness_Rating = across('i_Effectiveness_Rating', stringr::str_replace, '^$', 'Not Measured')[,1,drop=TRUE]) |>
+  dplyr::mutate(
+      effect = dplyr::case_match(
+        i_Effectiveness_Rating,
+       "Potentially Positive Effects" ~ "Positive",
+        "Potentially Negative Effects" ~ "Negative",
+        "Positive Effects" ~ "Positive",
+        "Negative Effects" ~ "Negative",
+        "Not Measured" ~ "Not Measured",
+        "No Discernible Effects" ~ "Null",
+        "Mixed Effects" ~ "Null",
+        "" ~ "Not Measured",
+        "N/A" ~ "Null"
+  )) |>
+  dplyr::mutate(
+    effect = factor(effect, levels = c('Negative', 'Null', 'Positive', 'Not Measured')),
+    i_Effectiveness_Rating = factor(i_Effectiveness_Rating, levels = unique(wwc$i_Effectiveness_Rating))
+  )
+
+table(wwc_effectiveness$i_Effectiveness_Rating)
+table(wwc_effectiveness$effect)
+# table(rct_effectiveness$s_Purpose_of_Review, useNA = 'ifany')
+# chisq.test(rct$i_Effectiveness_Rating, rct_effectiveness$i_Effectiveness_Rating)
+```
+
+
+Of the `r prettyNum(nrow(rct), big.mark=',')` evaluations only `r prettyNum(nrow(rct_effectiveness), big.mark=',')` (`r round(sum(rct_effectiveness$i_Effectiveness_Rating != 'Not Measured') / nrow(rct) * 100, digits = 2)`%) had an effectiveness rating. Figure \@ref(fig:wwc-effectiveness) summarizes the ratings for RCTs (left) and non-RCTs (right). There appears to be a difference in the reported effects between RCTs and non-RCTs with 52% of RCTs reporting positive effects as compared to 64% for non-RCTs. RCTs are also more likely to have no reported effects.
+
+```{r wwc-effectiveness, echo=FALSE, fig.cap='Effectiveness ratings', fig.height=4, fig.width=10}
+p_wwc <- wwc_effectiveness |>
+	filter(i_Effectiveness_Rating != 'Not Measured') |> # TODO: Look into how to handle so many not measured effects
+	ggplot(aes(x = i_Effectiveness_Rating, fill = effect)) +
+  geom_bar() +
+	geom_text(
+		aes(label = scales::percent(after_stat(count) / sum(after_stat(count)), digits = 1 ) ),
+		stat="count", #position = position_dodge(width = 1.7),
+		hjust = -.1, size = 3,
+	) +
+	scale_y_continuous(expand = expansion(add = c(0, 100))) +
+  scale_fill_brewer("Effect Direction", type = 'qual', palette = 2) +
+  xlab('') +
+	# ylim(c(0, 1100)) +
+  ggtitle('Non-RCTs') +
+  coord_flip()
+
+p_rct <- rct_effectiveness |>
+		filter(i_Effectiveness_Rating != 'Not Measured') |>
+	ggplot(aes(x = i_Effectiveness_Rating, fill = effect)) +
+  geom_bar() +
+	geom_text(
+		aes(label = scales::percent(after_stat(count) / sum(after_stat(count)), digits = 1 ) ),
+		stat="count", #position = position_dodge(width = 1.7),
+		hjust = -.1, size = 3,
+	) +
+	scale_y_continuous(expand = expansion(add = c(0, 100))) +
+  scale_fill_brewer("Effect Direction", type = 'qual', palette = 2) +
+  xlab('') +
+	# ylim(c(0, 1100)) +
+  ggtitle('Randomized Control Trials') +
+  coord_flip()
+
+cowplot::plot_grid(p_rct + theme(legend.position = 'none'), p_wwc, nrow = 1)
+```
+
+
+
+## RCT in Practice
+
+Over the last 10 years we have conducted seven RCTs across five institutions. Table \@ref(tab:topic-table) provides a summary of each of these RCTs. Although the DAACS studies have not yet been formally evaluated by the WWC, we believe that all of them would meet the WWC standards without reservation. In all of the studies, attrition is virtually zero since our outcome measures were term success (measured in different ways depending on the institution) and retention. Once a student is assigned to either the treatment or control group we can measure their outcome. Even if a student withdraws from the institution before the completion of the semester, we would assume their success and retention to be false (or zero).
+
+
+```{r intent-to-treat, include=FALSE, results='hide'}
+# Intent-to-treat
+tab_out <- describeBy(daacs.ec$SuccessTerm1, daacs.ec$Treat, mat=TRUE)
+# diff(tab_out$mean)
+chisq_out <- chisq.test(x = daacs.ec$SuccessTerm1, y = daacs.ec$Treat)
+
+# Excludeing no orientation
+ec.ccs100 <- daacs.ec |>
+	filter(TreatLevels %in% c('Assessment Only', 'Feedback', 'Control-CCS100'))
+tab_out2 <- describeBy(ec.ccs100$SuccessTerm1, ec.ccs100$Treat, mat=TRUE)
+# diff(tab_out2$mean)
+chisq_out2 <- chisq.test(x = ec.ccs100$SuccessTerm1, y = ec.ccs100$Treat)
+```
+
+The challenge we found is even when students are presented with requirements they may not engage with the activity unless there are actual consequences for non-compliance. Data from Excelsior College (EC) exemplifies the compliance challenge (Authors, 2025). At this institution DAACS was embedded in orientation where the only difference between the treatment and control groups was the additional activity of DAACS. Although students were instructed that orientation is a requirement during their first semester, just prior to implementing our study consequences for failing to complete orientation were removed. The vast majority of students at EC are part time and many courses are graded as pass/fail. Our outcome measure of interested is whether a student passes a course within their first term. From an intent-to-treat perspective there was no statistically significant difference in term one success between students assigned to treatment and control group.
+
+However, when examining the results grouped by compliance (or *dosage*) we see interesting patterns (see Figure \@ref(fig:daacs-ec-dosage)). It turns out there were two opportunities for selection bias. First, students in both the treatment and control groups could choose to access the orientation course. Students who complete orientation between 20.8% and 22.5% more likely to successfully complete their first term. But there was also selection bias within the assigned-to-treatment group who engaged with orientation. Some students completed only the DAACS assessments whereas others also engaged with the feedback and resources provided.
+
+```{r daacs-ec-dosage, echo=FALSE,fig.cap="Percent of students making on-time progress at six months in Term 1", fig.width = 8}
+tab.ec <- describeBy(daacs.ec$SuccessTerm1, group = daacs.ec$TreatLevels, mat = TRUE, skew = FALSE)
+tab.ec$Treatment <- !tab.ec$group1 %in% c('Control-CCS100', 'Control-No-CCS100')
+
+errorbar.cv <- 1 # Multiplier for the standard error bars.
+
+p.ec.ontime_term1 <- ggplot(tab.ec, aes(x = group1, y = mean, 
+										ymin = mean - errorbar.cv * se, ymax = mean + errorbar.cv * se, 
+										color = Treatment)) +
+	geom_errorbar(width = .5) +
+	geom_point() +
+	geom_text(aes(label = paste0(round(100 * mean, digits = 1), '%')), hjust = -0.25, color = 'black') +
+	geom_text(aes(label = paste0('n = ', n)), y = 0.0, color = 'black') +
+	xlab('') + ylab('Percent Successful\n(earned three credits within six months)') +
+	ylim(c(0.0, 0.9)) +
+	scale_x_discrete(limits = c(#'Advisor and Feedback',
+		'Feedback',
+		'Assessment Only', 
+		'No DAACS',
+		'Control-CCS100' ,
+		'Control-No-CCS100'
+	),
+	labels = c(#'Assessments +\nFeedback +\nAdvisor',
+		'Assessments + \nFeedback', 
+		'Assessments Only', 
+		'Treatment \nNo DAACS/Orientation',
+		'Control',
+		'Control\nNo Orientation'
+	)) +
+	scale_color_brewer('Assigned to\nTreatment', type = 'div', palette = 'Dark2', direction = -1) +
+	ggtitle('Percent of students making on-time progress at six months in Term 1',
+		'Excelsior College'
+	) +
+	theme_minimal()
+p.ec.ontime_term1
+```
+
+To determine if the selection bias is consistent between students assigned to treatment and control groups, we estimated three logistic regression models where completing orientation is the dependent variable (see \@ref(tab:psa-summary-tables): 1. using all students, 2. using students assigned to treatment, and 3. using students assigned to control. The coefficients across the three models are nearly identical across all independent variables suggesting the factors predicting orientation completion is independent of the randomization process. If we exclude students who did not attempt orientation students in the treatment group had a `r round(diff(tab_out2$mean) * 100, digits = 2)`% increase is term one success ($\chi^2$ = `r round(chisq_out2$statistic, digits = 2)`, p = `r round(chisq_out2$p.value, digits = 2)`).
+
+
+```{r psa-summary-tables, echo=FALSE, results='asis'}
+hr <- huxreg("Full Data" = lr_out, 
+             "Treatment" = lr_out_treat,
+             "Control" = lr_out_control,
+             error_pos = 'same') |> 
+  set_caption('Logistic regression results')
+
+if(out_format == 'latex') {
+   hr |> set_font_size(8) |> print_latex()
+} else {
+  hr |> print()
+}
+```
+
+
+## Propensity Score Analysis (PSA)
+
+One of the limitations of RCTs is that there is an assumption that any treatment effects are homogeneous. As the analysis in the previous section suggests this assumption does not hold. Regardless of how rigorous the implementation, research participants have a lot of choice in how they interact with the intervention. Propensity score analysis [@RosenbaumRubin1983] has become a popular quasi-experimental method when there is selection bias. Propensity scores are the conditional probability of being in the treatment and can easily be estimated using logistic regression or other classification methods (e.g. classification trees, random forests, etc.). Studies that have been conducted comparing PSA to RCTs suggest that the effects estimated using PSA are nearly equivalent to those estimated using an RCT [@CookShadishWong2008,@ShadishClarkSteiner2008].
+
+To explore how PSA can provide insight into possible heterogeneous treatment effects we estimated propensity scores using logistic regression using only students assigned to the treatment group (see Table \@ref(tab:psa-table). Propensity scores for students assigned to the control group were alse estimated this model. Figure \@ref(fig:loess-fig) is a Loess regression plot with propensity scores on the *x*-axis and term one success on the *y*-axis. First, the Loess regression lines for students who did not complete orientation are nearly identical across the propensity score range. Similarly, students who completed orientation in the control group is nearly identical to students in the treatment group that completed orientation but did not engage with DAACS feedback (note the distribution of propensity scores is nearly identical which leads to fewer observations at the edges of the plot). There is some separation of the feedback group between propensity scores of 0.4 and 0.5.
+
+```{r psa-setup, echo=FALSE, results='hide', include=FALSE}
+ec.ps.formu <- TreatCCS100 ~ Age + MilitaryStudent + ENGLISH_LANGUAGE_NATIVE +
+	EMPLOYMENT_STATUS + First_Generation + GENDER +
+	ETHNICITY + INCOME_RANGE_CODE + DIVISION_CODE +
+	Initial_TRANSFER_CREDITS_EARNED
+
+daacs.ec$TreatCCS100 <- daacs.ec$TreatLevels %in% c('Assessment Only', 'Feedback', 'Control-CCS100')
+daacs.ec$TreatDAACS <- daacs.ec$TreatLevels %in% c('Feedback')
+table(daacs.ec$TreatLevels, daacs.ec$TreatCCS100, useNA = 'ifany')
+lr_out <- glm(ec.ps.formu, data = daacs.ec, family = binomial(link = 'logit'))
+
+daacs.ec.treat <- daacs.ec[daacs.ec$Treat,]
+daacs.ec.control <- daacs.ec[!daacs.ec$Treat,]
+
+lr_out_treat <- glm(ec.ps.formu, data = daacs.ec.treat, family = binomial(link='logit'))
+lr_out_control <- glm(ec.ps.formu, data = daacs.ec.control, family = binomial(link = 'logit'))
+
+daacs.ec$TreatCCS100 <- daacs.ec$TreatLevels %in% c('Assessment Only', 'Feedback', 'Control-CCS100')
+daacs.ec$TreatDAACS <- daacs.ec$TreatLevels %in% c('Feedback')
+
+daacs.ec.treat <- daacs.ec[daacs.ec$Treat,]
+daacs.ec.control <- daacs.ec[!daacs.ec$Treat,]
+
+lr_dosage <- glm(update.formula(ec.ps.formu, TreatDAACS ~ .),
+				 data = daacs.ec.treat,
+				 family = binomial(link = 'logit'))
+daacs.ec.treat$ps <- predict(lr_dosage, type = 'response')
+daacs.ec.control$ps <- predict(lr_dosage, newdata = daacs.ec.control, type = 'response')
+
+ec.combined <- rbind(daacs.ec.treat, daacs.ec.control)
+
+daacs.ec.treat2 <- daacs.ec.treat |> filter(TreatLevels %in% c('Assessment Only', 'Feedback'))
+daacs.ec.control2 <- daacs.ec.control |> filter(TreatLevels %in% c('Control-CCS100'))
+
+
+lr_dosage <- glm(update.formula(ec.ps.formu, TreatDAACS ~ .),
+				 data = daacs.ec.treat2,
+				 family = binomial(link = 'logit'))
+
+daacs.ec.treat2$ps <- predict(lr_dosage, type = 'response')
+daacs.ec.control2$ps <- predict(lr_dosage, newdata = daacs.ec.control2, type = 'response')
+
+ec.combined <- rbind(daacs.ec.treat, daacs.ec.control)
+ec.combined$ps <- predict(lr_dosage, newdata = ec.combined, type = 'response')
+
+ec.combined2 <- rbind(daacs.ec.treat2, daacs.ec.control2)
+
+
+breaks <- psa::get_strata_breaks(ps = ec.combined2$ps, n_strata = 5)
+ec.combined2$strata <- cut(ec.combined2$ps,
+						  breaks = breaks$breaks,
+						  include.lowest = TRUE,
+						  labels = breaks$labels$strata)
+
+breaks <- psa::get_strata_breaks(ps = ec.combined2$ps, n_strata = 5)
+ec.combined2$strata <- cut(ec.combined2$ps,
+						  breaks = breaks$breaks,
+						  include.lowest = TRUE,
+						  labels = breaks$labels$strata)
+
+rows_treat <- ec.combined2$TreatLevels %in% c('Feedback', 'Assessment Only')
+rows_control <- ec.combined2$TreatLevels %in% c('Feedback', 'Control-CCS100')
+
+psa_out_treat <- PSAgraphics::circ.psa(
+	strata = ec.combined2[rows_treat,]$strata,
+	treatment = ec.combined2[rows_treat,]$TreatDAACS,
+	response = as.integer(ec.combined2[rows_treat,]$SuccessTerm1),
+	xlab = 'Assessment Only',
+	ylab = 'Feedback',
+	main = 'DAACS Feedback versus Assessment Only'
+)
+
+psa_out_control <- PSAgraphics::circ.psa(
+	strata = ec.combined2[rows_control,]$strata,
+	treatment = ec.combined2[rows_control,]$TreatDAACS,
+	response = as.integer(ec.combined2[rows_control,]$SuccessTerm1),
+	xlab = 'Control',
+	ylab = 'Feedback',
+	main = 'DAACS Feedback versus Control'
+)
+```
+
+```{r psa-table, echo=FALSE, results='asis'}
+hr <- huxreg(lr_dosage,
+             error_pos = 'same') |> 
+  set_caption('Logistic regression results predicting DAACS feedback use')
+
+if(out_format == 'latex') {
+   hr |> set_font_size(8) |> print_latex()
+} else {
+  hr |> print()
+}
+```
+
+
+```{r loess-fig, echo=FALSE, fig.width = 8, fig.cap='Loess regression of propensity scores versus term one success.'}
+x_limits <- c(.3, .65) # Trimming the range since there are too few observations on the ends
+
+# p_density <- ec.combined |> ggplot(aes(x = ps, color = TreatLevels)) +
+# 	geom_density() +
+# 	xlim(x_limits) +
+# 	scale_color_brewer(type = 'qual', palette = 2) +
+# 	theme(legend.position = 'none') +
+# 	xlab('')
+
+p_loess <- ec.combined |>
+	ggplot(aes(x = ps, y = as.integer(SuccessTerm1), group = TreatLevels, color = TreatLevels)) +
+	# geom_point(alpha = 0.1) +
+	# geom_rug(alpha = 0.1) +
+	geom_vline(xintercept = breaks$breaks, alpha = 0.35) +
+	scale_color_brewer(type = 'qual', palette = 2) +
+	xlab('Propensity Score') + ylab('Success Term 1') +
+	xlim(x_limits) +
+	ylim(c(0, 1)) +
+	geom_smooth(formula = y ~ x, method = 'loess', se = FALSE) +
+	theme(legend.position = 'bottom')
+p_loess
+
+```
+
+The propensity scores were stratified into five equal groups. Sufficient balance across all covariates was achieved (see Appendix C). There was a statistically significant effect when comparing the feedback and assessment only students (ATE = `r round(psa_out_treat$ATE, digits=2)`, `r print_p_value(1 - pt(psa_out_treat$approx.t, df = psa_out_treat$df))`) and comparing feedback versus control students who completed orientation (ATE = `r round(psa_out_control$ATE, digits=2)`, `r print_p_value(1 - pt(psa_out_control$approx.t, df = psa_out_control$df))`).
+
+```{r circ-psa-plots, echo=FALSE, results='hide', fig.show="hold", out.width="50%", fig.cap='PSA assessment plots'}
+# table(ec.combined2$TreatLevels, ec.combined2$TreatDAACS)
+par(mar = rep(0, 4))
+psa_out_treat <- PSAgraphics::circ.psa(
+	strata = ec.combined2[rows_treat,]$strata,
+	treatment = ec.combined2[rows_treat,]$TreatDAACS,
+	response = as.integer(ec.combined2[rows_treat,]$SuccessTerm1),
+	xlab = 'Assessment Only',
+	ylab = 'Feedback',
+	main = 'DAACS Feedback versus Assessment Only'
+)
+
+psa_out_control <- PSAgraphics::circ.psa(
+	strata = ec.combined2[rows_control,]$strata,
+	treatment = ec.combined2[rows_control,]$TreatDAACS,
+	response = as.integer(ec.combined2[rows_control,]$SuccessTerm1),
+	xlab = 'Control',
+	ylab = 'Feedback',
+	main = 'DAACS Feedback versus Control'
+)
+```
+
+From Figure \@ref(fig:circ-psa-plots) it appears that stratum A, in particular, had a null effect. Exploring the individual covariate balance plots [@R-PSAgraphics] in Appendix C we can see that stratum A is largely comprised of military, non-white students enrolled in the liberal arts program. Although it is beyond the scope of this paper to speculate why, this is valuable information for evaluating the effectivenes of an intervention not possible with an RCT.
+
+
+# Discussion
+
+There are good reasons why RCTs have been considered the *gold standard* for estimating causality and for many research questions it may be the most appropriate method to use. However, we need to acknowledge that the RCT may not be the best method to establish causality, especially in educational contexts. For the RCT, decisions about heterogeneous treatment effects must be made a priori and implemented using a block design. This is often not done since each block will require larger sample sizes to maintain power. Even with RCT designs, propensity score methods can provide reasonable causal estimates without the assumption of homogeneous treatment effects. 
+
+
+
+\clearpage
+
+# References
+
+\begingroup
+\setlength{\parindent}{-0.5in}
+\setlength{\leftskip}{0.5in}
+
+<div id="refs" custom-style="Bibliography"></div>
+\endgroup
+
+
+
+
+
+\newpage
+
+# (APPENDIX) Appendix {-}
+
+```{r child = "wwc_rubric.Rmd"}
+```
+
+```{r child = "daacs_implementation.Rmd"}
+```
+
+
+```{r child = "psa_balance.Rmd"}
+```
+

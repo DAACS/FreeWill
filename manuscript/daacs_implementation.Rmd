@@ -1,0 +1,29 @@
+# Summary of DAACS Studies
+
+```{r topic-table, echo=FALSE, results='asis'}
+options(knitr.kable.NA = '')
+out_format <- knitr::opts_knit$get("rmarkdown.pandoc.to") # looking for latex
+align <- NULL
+if(out_format == 'latex') {
+  # align <- c("L{0.75in}", rep("L{1.8in}", 3))
+	align <- c("L{0.75in}", "L{2.0in}", rep("L{0.75in}", 6))
+  # align <- 'l'
+}
+topics <- readxl::read_excel('../Tables/Studies.xlsx') |> as.data.frame()
+topics <- topics[,-c(2,3)]
+options(knitr.kable.NA = '')
+topics[is.na(topics)] <- ''
+apa_table(
+  topics,
+  caption = "Summary of DAACS study designs",
+  # Need to comment the align parameter for Word output
+  align = align,
+  # , note = ""
+  escape = TRUE,
+  placement = 'hp',
+  landscape = TRUE,
+  font_size = 'small'
+)
+```
+
+\clearpage

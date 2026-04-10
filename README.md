@@ -4,8 +4,9 @@
 **Authors:** [Jason Bryer](https://bryer.org), Angela Lui, Piet Wesling,
 and Heidi Andrade.
 
-[AERA Paper](manuscript/FreeWillRCT-AERA.pdf)  
-AERA Slides
+- [AERA Paper](manuscript/FreeWillRCT-AERA.pdf)  
+- [AERA Slides](slides/Freewill_AERA_2026.pdf)  
+- [DAACS Website](https://daacs.net)
 
 ### Abstract
 

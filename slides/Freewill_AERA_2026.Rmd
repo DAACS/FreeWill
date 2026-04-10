@@ -1,0 +1,801 @@
+---
+title: "Free Will as an Obstacle to Randomized Control Trials"
+subtitle: "American Educational Research Association Annual Meeting"
+author: Jason Bryer, Ph.D., Angela Lui, Ph.D., Piet Wesling, & Heidi Andrade, Ed.D.
+date: "April 11, 2026"
+output:
+  xaringan::moon_reader:
+    css: ["assets/mtheme_max.css", "assets/fonts_mtheme_max.css"]
+    lib_dir: libs
+    seal: false
+    nature:
+      highlightStyle: solarized-light
+      highlightLanguage: R
+      highlightLines: true
+      countIncrementalSlides: false
+      ratio: "16:9"
+      navigation:
+        scroll: false
+    includes:
+      in_header: [assets/header.html]
+      after_body: [assets/insert-logo.html]
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r generate-pdf, eval=FALSE, include=FALSE}
+pagedown::chrome_print('Freewill_AERA_2026.html', output = 'Freewill_AERA_2026.pdf', timeout = 120)
+```
+
+```{r setup, include = FALSE}
+library(knitr)
+library(rmarkdown)
+library(VisualStats)
+library(ggplot2)
+
+knitr::opts_chunk$set(
+	warning = FALSE,
+	message = FALSE,
+	error = FALSE,
+	fig.width = 12, 
+	fig.height = 6,
+	out.width = '90%',
+	fig.align = 'center',
+	digits = 3, 
+	width = 120,
+	dev.args = list(bg = 'transparent')
+)
+
+ggplot2::theme_set(ggplot2::theme_minimal(base_size = 16))
+ggplot2::update_theme(
+    panel.background = element_rect(fill = "transparent", colour = NA),
+    plot.background = element_rect(fill = "transparent", colour = NA),
+    legend.background = element_rect(fill = "transparent"),
+    legend.box.background = element_rect(fill = "transparent")
+)
+
+```
+
+```{r wwc-setup, include=FALSE}
+studies <- read.csv('../data-raw/WWC-export-archive-2025-Jul-23-133436/Studies.csv')
+
+wwc <- read.csv('../data/WWC-export-archive-2025-Jul-06-190323/Interventions_Studies_And_Findings.csv') |>
+	dplyr::mutate(
+		s_Study_Design = dplyr::recode(s_Study_Design,
+									   `Randomized controlled trial` = "Randomized Controlled Trial")
+	) |>
+	dplyr::mutate(
+		s_Study_Design = dplyr::na_if(s_Study_Design, '')
+	)
+
+rct <- wwc |>
+	dplyr::filter(s_Study_Design %in% c('Randomized controlled trial', 'Randomized Controlled Trial'))
+
+n_studies <- nrow(wwc)
+n_pubs <- length(unique(wwc$s_Citation))
+
+```
+
+class: center, middle, inverse, title-slide
+
+# `r metadata$title`
+## `r metadata$subtitle`
+### `r metadata$author`
+### `r metadata$date`
+
+.bottom-text[.black-text[.font60[DAACS was developed under grants P116F150077 and R305A210269 from the U.S. Department of Education. However, the contents do not necessarily represent the policy of the U.S. Department of Education, and you should not assume endorsement by the Federal Government.]]]
+
+---
+# Overview
+
+1. [What Works Clearinghouse](https://ies.ed.gov/ncee/wwc/) (WWC)
+
+2. Counterfactuals and randomized control trials (RCT)
+
+3. Our experience conducting RCTs to evaluate the [Diagnostic Assessment and Achievement of College Skills](https://daacs.net) (DAACS)
+
+4. Quasi-experimental designs as an alternative (propensity score analysis in particular)
+
+---
+# Purpose of this Study
+
+There has been an increased emphasis on the use of RCTs for education research.
+
+All FIPSE First in the World Grants (2014 and 2015) were required to meet WWC standards without reservation.
+
+What are the compromises required to conduct RCTs in authentic educational settings?
+
+--
+
+## Research Questions
+
+1. Are RCTs well implemented according to WWC?
+
+2. What are the challenges we faced implementing large-scale RCTs?
+
+3. Is PSA a viable alternative to RCT?
+
+
+---
+class: center, middle, inverse
+#  What Works Clearinghouse (WWC)
+
+---
+# What Works Clearinghouse (WWC)
+
+The [What Works Clearinghouse](https://ies.ed.gov/ncee/wwc/) (WWC) is a U.S. Department of Education initiative that serves as a central, trusted database of evidence-based education research.
+
+The WWC was established in 2002.
+
+It reviews and evaluates studies to provide educators, policymakers, and researchers with reports, practice guides, and tools to identify effective, proven educational interventions.
+
+The [WWC Standards](https://ies.ed.gov/ncee/wwc/Docs/referenceresources/Final_WWC-HandbookVer5_0-0-508.pdf) is a set of rigorous, evidence-based procedures used to evaluate the effectiveness of educational programs, products, and policies (currently at version 5).
+
+See [Appendix B](https://github.com/DAACS/FreeWill/) for our What Works Clearinghouse Standards Rubric.
+
+---
+class: font90
+# Meeting WWC standards without reservation
+
+* **Outcome Measures** - An outcome is "the knowledge, skills, attitudes, behaviors, or other measurable
+characteristic that researchers measure to learn about the impact of an intervention […] An outcome measure is an instrument, device, or method that provides data on the desired outcome" (p.26).
+
+* **Confounding Factors** - A confounding factor has the following characteristics: 1. It is observed. 2. It aligns completely with only one study condition—that is, present for all participants in one condition and absent for all in the other condition. 3. It is not part of the intervention the study is testing.
+
+* **Random Assignment** - Acceptable randomization methods: 1. using blocked random assignment, 2. matched pair random assignment, 3. random subsampling, 4. predetermined probabilities to assign units to conditions, and 5. rerandomization methods
+
+* **Compositional Change** (joiners and attrition) - Changes to the composition of the intervention and comparison groups after participants have been assigned can introduce bias because the research design may no longer account for differences in observable and unobservable group characteristics. 
+
+* **Baseline Equivalence**/Adequate Baseline Adjustments
+
+---
+# WWC Evaluations
+
+The WWC has evaluated `r prettyNum(nrow(studies), big.mark = ',')` studies published between 1984 and 2024. Approximately 7% were RCTs.
+
+```{r, echo=FALSE, fig.height=4.5, dev="png", dev.args=list(bg="transparent")}
+studies[studies$Study_Design == '',]$Study_Design <- 'Other design'
+studies[studies$Study_Design == 'Randomized controlled trial',]$Study_Design <- 'Randomized Controlled Trial'
+
+ggplot(studies, aes(x = Study_Design)) +
+	geom_bar(position = 'dodge') +
+	geom_text(
+		aes(label = paste0(round(100 * after_stat(count) / sum(after_stat(count)), digits = 1), '%')),
+		stat="count", 
+		position = position_dodge(width = 1),
+		hjust = -.1, size = 4
+	) +
+	scale_fill_brewer('Study Rating', type = 'qual', palette = 2) +
+	scale_y_continuous(expand = expansion(add = c(0, 200))) +
+	coord_flip() +
+	xlab('')
+```
+
+.font50[Source: https://ies.ed.gov/ncee/WWC/StudyFindings]
+
+---
+# Publications by year
+
+```{r, include=TRUE, echo=FALSE, fig.width = 14, fig.height = 6.5}
+wwc$Publication_Year <- as.integer(wwc$s_Publication_Date)
+wwc |>
+	dplyr::filter(!is.na(s_Study_Design)) |>
+	ggplot(aes(x = Publication_Year, fill = s_Study_Design)) +
+		geom_bar() +
+		facet_wrap(~ s_Study_Design, ncol = 1) +
+		scale_fill_brewer('Study Design', type = 'qual', palette = 2)
+```
+
+There was a significant increase in the number of RCTs published after 2010.
+
+---
+# Meeting the WWC Standards
+
+Of the `r prettyNum(length(unique(wwc$s_StudyID)), big.mark=',')` studies that received a full review, there were `r prettyNum(nrow(wwc), big.mark = ',')` separate outcomes evaluated; `r prettyNum(nrow(rct), big.mark = ',')` (`r round(nrow(rct) / nrow(wwc) * 100, digits = 2)`%) of which were an RCT. `r round(sum(wwc$s_Study_Rating == 'Meets WWC standards without reservations') / nrow(wwc) * 100, digits = 1)`% of studies meet the WWC standards without reservations with 71.7% of them using an RCT design.
+
+```{r, echo=FALSE, fig.height=5}
+wwc$s_Study_Design <- gsub(" Design", "", wwc$s_Study_Design)
+wwc |>
+  dplyr::filter(s_Study_Rating %in% c('Meets WWC standards without reservations',
+                               'Meets WWC standards with reservations')) |>
+  ggplot(aes(x = s_Study_Rating, fill = s_Study_Design)) +
+  geom_bar(position = 'dodge') +
+	geom_text(
+		aes(label = paste0(round(100 * after_stat(count) / sum(after_stat(count)), digits = 1), '%')),
+		stat="count", 
+		position = position_dodge(width = 1),
+		hjust = -.1, size = 4
+	) +
+  scale_fill_brewer('Study Design', type = 'qual', palette = 2) +
+	scale_y_continuous(expand = expansion(add = c(0, 10000))) +
+  xlab('') +
+  ggtitle('Results of WWC study evaluations') +
+  coord_flip()
+```
+
+
+---
+# Effectiveness ratings by study design
+
+```{r effectiveness-by-study-design, echo=FALSE, fig.height=5}
+wwc_effectiveness <- wwc |>
+	dplyr::filter(!s_Study_Design %in% c('Randomized controlled trial', 'Randomized Controlled Trial')) |>
+	dplyr::filter(!i_Effectiveness_Rating %in% c('N/A')) |>
+	dplyr::mutate(i_Effectiveness_Rating = dplyr::across('i_Effectiveness_Rating', stringr::str_replace, pattern = '^$', replacement = 'Not Measured')[,1,drop=TRUE]) |>
+  dplyr::mutate(
+      effect = dplyr::case_match(
+        i_Effectiveness_Rating,
+        "Potentially Positive Effects" ~ "Positive",
+        "Potentially Negative Effects" ~ "Negative",
+        "Positive Effects" ~ "Positive",
+        "Negative Effects" ~ "Negative",
+        "Not Measured" ~ "Not Measured",
+        "No Discernible Effects" ~ "Null",
+        "Mixed Effects" ~ "Null",
+        # "" ~ "Not Measured",
+        "N/A" ~ "Null"
+  )) |>
+  dplyr::mutate(
+    effect = factor(effect, levels = c('Negative', 'Null', 'Positive', 'Not Measured')),
+    i_Effectiveness_Rating = factor(i_Effectiveness_Rating, levels = unique(wwc$i_Effectiveness_Rating))
+  )
+
+rct_effectiveness <- rct |>
+	dplyr::filter(!i_Effectiveness_Rating %in% c('N/A')) |>
+	dplyr::mutate(i_Effectiveness_Rating = dplyr::across('i_Effectiveness_Rating', stringr::str_replace, '^$', 'Not Measured')[,1,drop=TRUE]) |>
+  dplyr::mutate(
+      effect = dplyr::case_match(
+        i_Effectiveness_Rating,
+       "Potentially Positive Effects" ~ "Positive",
+        "Potentially Negative Effects" ~ "Negative",
+        "Positive Effects" ~ "Positive",
+        "Negative Effects" ~ "Negative",
+        "Not Measured" ~ "Not Measured",
+        "No Discernible Effects" ~ "Null",
+        "Mixed Effects" ~ "Null",
+        "" ~ "Not Measured",
+        "N/A" ~ "Null"
+  )) |>
+  dplyr::mutate(
+    effect = factor(effect, levels = c('Negative', 'Null', 'Positive', 'Not Measured')),
+    i_Effectiveness_Rating = factor(i_Effectiveness_Rating, levels = unique(wwc$i_Effectiveness_Rating))
+  )
+
+p_wwc <- wwc_effectiveness |>
+	dplyr::filter(i_Effectiveness_Rating != 'Not Measured') |> # TODO: Look into how to handle so many not measured effects
+	ggplot(aes(x = i_Effectiveness_Rating, fill = effect)) +
+  geom_bar() +
+	geom_text(
+		aes(label = scales::percent(after_stat(count) / sum(after_stat(count)), digits = 1 ) ),
+		stat="count", #position = position_dodge(width = 1.7),
+		hjust = -.1, size = 3,
+	) +
+	scale_y_continuous(expand = expansion(add = c(0, 100))) +
+  scale_fill_brewer("Effect Direction", type = 'qual', palette = 2) +
+  xlab('') +
+	# ylim(c(0, 1100)) +
+  ggtitle('Non-RCTs') +
+  coord_flip()
+
+p_rct <- rct_effectiveness |>
+		dplyr::filter(i_Effectiveness_Rating != 'Not Measured') |>
+	ggplot(aes(x = i_Effectiveness_Rating, fill = effect)) +
+  geom_bar() +
+	geom_text(
+		aes(label = scales::percent(after_stat(count) / sum(after_stat(count)), digits = 1 ) ),
+		stat="count", #position = position_dodge(width = 1.7),
+		hjust = -.1, size = 3,
+	) +
+	scale_y_continuous(expand = expansion(add = c(0, 100))) +
+  scale_fill_brewer("Effect Direction", type = 'qual', palette = 2) +
+  xlab('') +
+	# ylim(c(0, 1100)) +
+  ggtitle('Randomized Control Trials') +
+  coord_flip()
+
+p_grid <- cowplot::plot_grid(p_rct + theme(legend.position = 'none'), p_wwc + theme(legend.position = 'none'), nrow = 1)
+legend <- cowplot::get_legend(
+  p_rct + 
+    guides(color = guide_legend(nrow = 1)) +
+    theme(legend.position = "bottom")
+)
+cowplot::plot_grid(p_grid, legend, ncol = 1, rel_heights = c(1, .1))
+```
+
+
+RCTs are more likely to either have positive or null effects. Perhaps non-RCTs provide more nuanced effects.
+
+---
+class: center, middle, inverse
+# Randomized Control Trials
+
+---
+# Counterfactuals
+
+```{r, echo=FALSE}
+knitr::include_graphics('Causality.png')
+```
+
+---
+# Counterfactuals
+
+```{r, echo=FALSE}
+knitr::include_graphics('Causality2.png')
+```
+
+---
+# The fundamental problem of causality (Holland, 1986)
+
+
+```{r, echo=FALSE, out.width='90%', fig.align='center'}
+knitr::include_graphics('Avengers_End.gif')
+```
+
+
+---
+# Randomized Control Trials
+
+.pull-left[
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE, fig.align='center'}
+library(psych)
+library(purrr)
+
+set.seed(2112)
+pop.mean <- 100
+pop.sd <- 15
+pop.es <- .3
+n <- 30
+thedata <- data.frame(
+	id = 1:30,
+	center = rnorm(n, mean = pop.mean, sd = pop.sd),
+	stringsAsFactors = FALSE
+)
+val <- pop.sd * pop.es / 2
+thedata$placebo <- thedata$center - val
+thedata$treatment <- thedata$center + val
+thedata$diff <- thedata$treatment - thedata$placebo
+thedata$RCT_Assignment <- sample(c('placebo', 'treatment'), n, replace = TRUE)
+thedata$RCT_Value <- as.numeric(apply(thedata, 1, 
+					FUN = function(x) { return(x[x['RCT_Assignment']]) }))
+tab.out <- psych::describeBy(thedata$RCT_Value, group = thedata$RCT_Assignment, mat = TRUE, skew = FALSE)
+```
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE, fig.align='center', fig.height=10}
+ggplot(thedata) + 
+	geom_segment(aes(x = placebo, xend = treatment, y = id, yend = id)) +
+	geom_point(aes(x = placebo, y = id), color = 'blue') +
+	geom_point(aes(x = treatment, y = id), color = 'red') +
+	ylab('') + xlab('Outcome') +
+	xlim(pop.mean - 3 * pop.sd, pop.mean + 3 * pop.sd) +
+	ggtitle(paste0('True Counterfactual Difference = ', mean(thedata$diff)))
+```
+
+]
+
+.pull-right[
+
+]
+
+Consider an outcome with mean = 100 and standard deviation = 15. Stipulate that the true counterfactual (treatment effect) is `r pop.es * pop.sd` (Cohen's d = `r pop.es`).
+
+---
+# Randomized Control Trials
+
+.pull-left[
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE, fig.align='center', fig.height=10}
+ggplot(thedata) + 
+	geom_segment(aes(x = placebo, xend = treatment, y = id, yend = id)) +
+	geom_point(aes(x = placebo, y = id), color = 'blue') +
+	geom_point(aes(x = treatment, y = id), color = 'red') +
+	ylab('') + xlab('Outcome') +
+	xlim(pop.mean - 3 * pop.sd, pop.mean + 3 * pop.sd) +
+	ggtitle(paste0('True Counterfactual Difference = ', mean(thedata$diff)))
+```
+
+]
+
+.pull-right[
+
+```{r echo=FALSE, message=FALSE, warning=FALSE, fig.align='center', fig.height=10}
+ggplot(thedata, aes(x = RCT_Value, color = RCT_Assignment, y = id)) +
+	geom_point() +
+	scale_color_manual(values = c('placebo' = 'blue', 'treatment' = 'red')) +
+	theme(legend.position = 'none') +
+	geom_vline(xintercept = mean(thedata$RCT_Value), linetype = 2) +
+	annotate(geom = 'text', x = mean(thedata$RCT_Value), y = 0, label = 'Estimated Treatment Effect', 
+			 angle = 90, hjust = 0, vjust = -0.5, size = 8) +
+	geom_vline(xintercept = pop.mean + pop.sd * pop.es, color = 'maroon') +
+	annotate(geom = 'text', x = pop.mean + pop.sd * pop.es, y = 0, label = 'True Treatment Effect', 
+			 angle = 90, hjust = 0, vjust = 1.5, size = 8, color = 'maroon') +
+	ylab('') + xlab('Outcome') +
+	xlim(pop.mean - 3 * pop.sd, pop.mean + 3 * pop.sd) +
+	ggtitle(paste0('RCT Difference = ', round(diff(tab.out$mean), digits = 2)))
+```
+
+]
+
+Using a randomized control trial we only observe one outcome for each individual. In this particular RCT, the difference is `r round(diff(tab.out$mean))`!
+
+---
+# The case for replication!
+
+.code80[
+```{r, fig.width=10, fig.align = 'center', echo=FALSE, fig.height=4.5}
+sim_diff <- data.frame(
+	iter = 1:1000,
+	diff = NA_real_,
+	t_stat = NA_real_,
+	p_value = NA_real_
+)
+for(i in seq_len(nrow(sim_diff))) {
+	treats <- sample(c(T,F), n, replace = TRUE)
+	t_out <- t.test(thedata[treats,]$treatment, thedata[!treats,]$placebo)
+	sim_diff[i,]$diff <- mean(thedata[treats,]$treatment) - mean(thedata[!treats,]$placebo)
+	sim_diff[i,]$t_stat <- t_out$statistic
+	sim_diff[i,]$p_value <- t_out$p.value
+}
+ggplot(sim_diff, aes(x = diff, fill = p_value < 0.05)) + 
+	geom_histogram(alpha = 0.5, bins = 20) +
+	geom_vline(xintercept = mean(thedata$diff), color = 'maroon') +
+	annotate(geom = 'text', x = mean(thedata$diff), y = 0, label = 'True Treatment Effect', 
+			 angle = 90, hjust = 0, vjust = -0.5, color = 'maroon') +
+	geom_vline(xintercept = mean(sim_diff$diff)) +
+	annotate(geom = 'text', x = mean(sim_diff$diff), y = 0, label = 'Estimated Treatment Effect', 
+			 angle = 90, hjust = 0, vjust = 1.3) +
+	# theme(legend.position = 'bottom') +
+	# scale_fill_brewer(type = 'qual', palette = 6) +
+	xlab('RCT Different') + ylab('Count')
+```
+]
+
+In fact, we would reject the null hypothesis in only `r 100 * mean(sim_diff$p_value < 0.05)`% of the trials.
+
+---
+class: middle, center, inverse
+# 
+```{r, echo=FALSE, out.width='35%'}
+knitr::include_graphics('DAACS_Logo_Inverse.png')
+```
+Diagnostic Assessment and Achievement of College Skills
+
+---
+# DAACS
+
+The Diagnostic Assessment and Achievement of College Skills is a suite of technological and social supports designed to optimize student learning.
+
+Students complete assessments in self-regulated learning, writing, reading, and mathematics and receive immediate feedback in terms of one (developing), two (emerging), or three (mastering) dots. Feedback is customized based upon students' responses.
+
+DAACS was first funded in 2015 (FIPSE grant #P116F150077) and then again in 2021 (IES grant #R305A210269). We have conducted **seven randomized control trials across five institutions**.
+
+You can try DAACS at https://my.daacs.net
+
+---
+class: font90
+# DAACS Studies
+
+The DAACS team has conducted 7 randomized control trials across 5 institutions.
+
+
+```{r, include=TRUE, echo=FALSE, results='asis'}
+daacs_studies <- readxl::read_excel('../data/DAACS_Studies.xlsx')
+daacs_studies |>
+	dplyr::filter(Variable %in% c('Institution Type', 'Randomization', 
+								  'Assigned Control n', 'Assigned Treatment n', 'Compliance (Total)')) |>
+	t() |> 
+	as.data.frame() %>%
+	dplyr::mutate(V5 = as.numeric(V5) * 100,
+				  V3 = as.integer(V3),
+				  V4 = as.integer(V4)) |>
+	dplyr::rename('Institution Type' = V1,
+				  'Randomization' = V2,
+				  'Assigned Control' = V3,
+				  'Assigned Treatment' = V4,
+				  'Compliance (total)' = V5) |>
+	dplyr::slice(-1) |>
+	knitr::kable(digits = 2, format.args = list(big.mark = ','))
+```
+
+---
+# Study with good compliance
+
+```{r ua-setup, echo=FALSE}
+daacs_ua <- readRDS("../data/daacs_ua.Rds")
+daacs_ua <- daacs_ua |> dplyr::mutate(Treat = TreatLevels != 'Control')
+ua_ttest <- t.test(Term_GPA_F2023 ~ Treat, data = daacs_ua)
+# TreatLevels
+ua_gpa_out <- VisualStats::describe_by(daacs_ua$Term_GPA_F2023, group = daacs_ua$TreatLevels) |>
+	dplyr::mutate('Assigned to Treatment' = group1 != 'Control')
+```
+
+Key features of study two at the University at Albany:
+
+* Total compliance was 97% (i.e. students assigned to the treatment were at least partially exposed to the intervention).
+
+* The intervention was embedded in the first year experience course where students received credit for completing the assessments.
+
+* Instructors reinforced the value of the feedback and encouraged students to engage.
+
+The results of the *intent-to-treat* analysis resulted in a **first term GPA increase for treatment students of `r round(diff(ua_ttest$estimate), digits = 2)`** (t = `r round(abs(ua_ttest$statistic), digits = 2)`, *p* < 0.01).
+
+---
+# Study with good compliance
+
+
+```{r, echo=FALSE}
+ggplot(ua_gpa_out, aes(x = group1, y = mean, color = `Assigned to Treatment`)) + 
+	geom_errorbar(aes(ymin = mean - se, ymax = mean + se), width = 0.2) +
+	geom_point() +
+	geom_text(aes(label = round(mean, digits = 2)), vjust = 0.5, hjust = -0.5) +
+	geom_text(aes(label = paste0('n = ', n)), y = 0, color = 'black') +
+	ylim(c(0, 4)) +
+	scale_x_discrete(limits = c('Control', 'No DAACS', 'Assessment Only', 'Feedback')) +
+	xlab('') + ylab('Term 1 GPA') +
+	theme(legend.position = 'bottom') +
+	ggtitle('First term GPA by treatment levels (dosage)',
+			subtitle = 'University at Albany (study 2)')
+```
+
+---
+# Study with poor compliance
+
+```{r, echo=FALSE}
+load("../data/daacs-ec.rda")
+ec_gpa_out <- VisualStats::describe_by(daacs.ec$SuccessTerm1, group = daacs.ec$TreatLevels) |>
+	dplyr::mutate('Assigned to Treatment' = !(group1 %in% c('Control-CCS100', 'Control-No-CCS100')))
+ggplot(ec_gpa_out, aes(x = group1, y = mean, color = `Assigned to Treatment`)) + 
+	geom_errorbar(aes(ymin = mean - se, ymax = mean + se), width = 0.2) +
+	geom_point() +
+	geom_text(aes(label = paste0(round(100 * mean, digits = 1),'%')), vjust = 0.5, hjust = -0.5, color = 'black') +
+	geom_text(aes(label = paste0('n = ', n)), y = 0, color = 'black') +
+	ylim(c(0, 1)) +
+	scale_x_discrete(limits = c('Control-CCS100', 'Control-No-CCS100', 'No DAACS', 'Assessment Only', 'Feedback')) +
+	xlab('') + ylab('Success Term 1 (passed at least one course)') +
+	theme(legend.position = 'bottom') +
+	ggtitle('First term success by treatment levels (dosage)',
+			subtitle = 'Excelsior College')
+```
+
+
+
+---
+class: middle, center, inverse
+# Quasi-Experimental Designs<br/>(e.g. Propensity Score Analysis)
+
+---
+# Propensity Score Analysis
+
+Propensity score analysis is a quasi-experimental design where we adjust for selection bias using any observed covariates/confounders.
+
+The propensity score is the "conditional probability of assignment to a particular treatment given a vector of observed covariates" (Rosenbaum & Rubin, 1983, p. 41). The probability of being in the treatment:
+$$\pi ({ X }_{ i }) \; \equiv \; Pr({ T }_{ i }=1|{ X }_{ i })$$
+
+The balancing property under exogeneity:
+
+$${ T }_{ i } \; \unicode{x2AEB} { X }_{ i } \;| \; \pi ({ X }_{ i })$$
+
+We can then restate the **ignorability assumption** with the propensity score: 
+
+$$({ Y }_{ i }(1),{ Y }_{ i }(0)) \; \unicode{x2AEB} \; { T }_{ i } \; | \; \pi({ X }_{ i })$$
+
+
+
+---
+# Treatment Effects
+
+The average treatment effect (ATE) is defined as:
+
+$$E({ r }_{ 1 })-E({ r }_{ 0 })$$
+
+where $E(.)$ is the expectation in the population. For a set of covariates, $X$, and outcomes $Y$ where 0 denotes control and 1 treatment, we define ATE as:
+
+$$ATE=E(Y_{1}-Y_{0}|X)=E(Y_{1}|X)-E(Y_{0}|X)$$
+
+Note that there are alternative treatment effects (estimands) we can estimate instead of ATE (see https://psa.bryer.org/chapter-introduction.html#intro-treatment-effects for more details).
+
+What Rosenbaum and Rubin (1983) proved in their seminal paper is that the propensity score is a univariate representation of the multivariate matrix.
+
+
+---
+# PSA in three phases
+
+Propensity score analysis is usually conducted in three phases:
+
+1. **Estimate propensity scores.** This involves models where treatment is the dependent variable. Logistic regression is often used in this phase.
+
+2. **Check balance.** Ensure that there is balance across the propensity score range for all observed covariates.
+
+3. **Estimate treatment effects.** There are three common approaches to estimating treatment effects: a. Stratification, b. Matching, or c. Weighting.
+
+
+---
+# PSA with Excelsior College
+
+```{r, include=FALSE}
+ec_prop_tot <- daacs.ec$TreatLevels |> table() |> prop.table()
+ec_prop_control <- daacs.ec |> 
+	dplyr::filter(TreatLevels %in% c('Control-CCS100', 'Control-No-CCS100')) |>
+	dplyr::select(TreatLevels) |>
+	table() |>
+	prop.table()
+ec_prop_treat <- daacs.ec |> 
+	dplyr::filter(TreatLevels %in% c('Assessment Only', 'Feedback', 'No DAACS')) |>
+	dplyr::select(TreatLevels) |>
+	table() |>
+	prop.table()
+
+```
+
+Excelsior College presents a unique situation where we observed selection bias in both the treatment and control groups. DAACS was embedded in orientation and approximately `r round(100 * ec_prop_control['Control-No-CCS100'], digits = 1)`% of control students and `r round(100 * ec_prop_treat['No DAACS'], digits = 1)`% of treatment students DID NOT attempt orientation.
+
+We estimated a logistic regression using students assigned-to-treatment. We then used that model get predicted values (i.e. propensity scores) from the assigned-to-control students.
+
+The full paper shows that balance was achieved.
+
+---
+# PSA Results
+
+```{r psa-setup, echo=FALSE, results='hide', include=FALSE}
+ec.ps.formu <- TreatCCS100 ~ Age + MilitaryStudent + ENGLISH_LANGUAGE_NATIVE +
+	EMPLOYMENT_STATUS + First_Generation + GENDER +
+	ETHNICITY + INCOME_RANGE_CODE + DIVISION_CODE +
+	Initial_TRANSFER_CREDITS_EARNED
+
+daacs.ec$TreatCCS100 <- daacs.ec$TreatLevels %in% c('Assessment Only', 'Feedback', 'Control-CCS100')
+daacs.ec$TreatDAACS <- daacs.ec$TreatLevels %in% c('Feedback')
+table(daacs.ec$TreatLevels, daacs.ec$TreatCCS100, useNA = 'ifany')
+lr_out <- glm(ec.ps.formu, data = daacs.ec, family = binomial(link = 'logit'))
+
+daacs.ec.treat <- daacs.ec[daacs.ec$Treat,]
+daacs.ec.control <- daacs.ec[!daacs.ec$Treat,]
+
+lr_out_treat <- glm(ec.ps.formu, data = daacs.ec.treat, family = binomial(link='logit'))
+lr_out_control <- glm(ec.ps.formu, data = daacs.ec.control, family = binomial(link = 'logit'))
+
+daacs.ec$TreatCCS100 <- daacs.ec$TreatLevels %in% c('Assessment Only', 'Feedback', 'Control-CCS100')
+daacs.ec$TreatDAACS <- daacs.ec$TreatLevels %in% c('Feedback')
+
+daacs.ec.treat <- daacs.ec[daacs.ec$Treat,]
+daacs.ec.control <- daacs.ec[!daacs.ec$Treat,]
+
+lr_dosage <- glm(update.formula(ec.ps.formu, TreatDAACS ~ .),
+				 data = daacs.ec.treat,
+				 family = binomial(link = 'logit'))
+daacs.ec.treat$ps <- predict(lr_dosage, type = 'response')
+daacs.ec.control$ps <- predict(lr_dosage, newdata = daacs.ec.control, type = 'response')
+
+ec.combined <- rbind(daacs.ec.treat, daacs.ec.control)
+
+daacs.ec.treat2 <- daacs.ec.treat |> dplyr::filter(TreatLevels %in% c('Assessment Only', 'Feedback'))
+daacs.ec.control2 <- daacs.ec.control |> dplyr::filter(TreatLevels %in% c('Control-CCS100'))
+
+
+lr_dosage <- glm(update.formula(ec.ps.formu, TreatDAACS ~ .),
+				 data = daacs.ec.treat2,
+				 family = binomial(link = 'logit'))
+
+daacs.ec.treat2$ps <- predict(lr_dosage, type = 'response')
+daacs.ec.control2$ps <- predict(lr_dosage, newdata = daacs.ec.control2, type = 'response')
+
+ec.combined <- rbind(daacs.ec.treat, daacs.ec.control)
+ec.combined$ps <- predict(lr_dosage, newdata = ec.combined, type = 'response')
+
+ec.combined2 <- rbind(daacs.ec.treat2, daacs.ec.control2)
+
+
+breaks <- psa::get_strata_breaks(ps = ec.combined2$ps, n_strata = 5)
+ec.combined2$strata <- cut(ec.combined2$ps,
+						  breaks = breaks$breaks,
+						  include.lowest = TRUE,
+						  labels = breaks$labels$strata)
+
+breaks <- psa::get_strata_breaks(ps = ec.combined2$ps, n_strata = 5)
+ec.combined2$strata <- cut(ec.combined2$ps,
+						  breaks = breaks$breaks,
+						  include.lowest = TRUE,
+						  labels = breaks$labels$strata)
+
+rows_treat <- ec.combined2$TreatLevels %in% c('Feedback', 'Assessment Only')
+rows_control <- ec.combined2$TreatLevels %in% c('Feedback', 'Control-CCS100')
+
+# psa_out_treat <- PSAgraphics::circ.psa(
+# 	strata = ec.combined2[rows_treat,]$strata,
+# 	treatment = ec.combined2[rows_treat,]$TreatDAACS,
+# 	response = as.integer(ec.combined2[rows_treat,]$SuccessTerm1),
+# 	xlab = 'Assessment Only',
+# 	ylab = 'Feedback',
+# 	main = 'DAACS Feedback versus Assessment Only'
+# )
+# 
+# psa_out_control <- PSAgraphics::circ.psa(
+# 	strata = ec.combined2[rows_control,]$strata,
+# 	treatment = ec.combined2[rows_control,]$TreatDAACS,
+# 	response = as.integer(ec.combined2[rows_control,]$SuccessTerm1),
+# 	xlab = 'Control',
+# 	ylab = 'Feedback',
+# 	main = 'DAACS Feedback versus Control'
+# )
+```
+
+```{r, echo=FALSE}
+x_limits <- c(.3, .65) # Trimming the range since there are too few observations on the ends
+
+# p_density <- ec.combined |> ggplot(aes(x = ps, color = TreatLevels)) +
+# 	geom_density() +
+# 	xlim(x_limits) +
+# 	scale_color_brewer(type = 'qual', palette = 2) +
+# 	theme(legend.position = 'none') +
+# 	xlab('')
+
+p_loess <- ec.combined |>
+	ggplot(aes(x = ps, y = as.integer(SuccessTerm1), group = TreatLevels, color = TreatLevels)) +
+	# geom_point(alpha = 0.1) +
+	# geom_rug(alpha = 0.1) +
+	geom_vline(xintercept = breaks$breaks, alpha = 0.35) +
+	scale_color_brewer(type = 'qual', palette = 2) +
+	xlab('Propensity Score') + ylab('Success Term 1') +
+	xlim(x_limits) +
+	ylim(c(0, 1)) +
+	geom_smooth(formula = y ~ x, method = 'loess', se = FALSE) +
+	theme(legend.position = 'bottom')
+p_loess
+
+```
+
+---
+class: middle, center, inverse
+# Conclusions
+
+
+---
+# Conclusions
+
+There are good reasons why RCTs are considered the *gold standard* for estimating causality.
+
+--
+
+However, RCTs may not be the best method in many education settings, especially in applied settings.
+
+--
+
+RCTs assume homogenous treatment effects. We argue that this is almost always an invalid assumption.
+
+--
+
+Propensity score analysis (among other quasi-experimental designs) can provide reasonable causal estimates.
+
+
+---
+class: left
+# Thank You!
+
+<br/>
+
+.pull-left[
+.font140[Jason Bryer, Ph.D., Angela Lui, Ph.D., Piet Wesling, & Heidi Andrade, Ed.D.]  
+.font100[
+[jason.bryer@cuny.edu](mailto:jason.bryer@cuny.edu)  
+[github.com/DAACS/FreeWill](https://github.com/DAACS/FreeWill)  
+[www.daacs.net](https://www.daacs.net)  
+]
+]
+.pull-right[
+```{r, echo=FALSE, fig.width=5, fig.height=5}
+qrcode::qr_code('https://github.com/DAACS/FreeWill') |> plot(col = c('#FAFAFA', 'black'))
+```
+]
+
+---
+# Appendix B: WWC Standards Rubric
+
+```{r, echo=FALSE, out.width='100%', out.height='100%'}
+knitr::include_graphics('wwc_rubric.pdf')
+```
+
+
+
+```{r, echo=FALSE, results='asis', eval=FALSE}
+wwc_rubric <- readxl::read_excel('../data-raw/wwc_rubric.xlsx')
+knitr::kable(wwc_rubric[1:3,])
+```

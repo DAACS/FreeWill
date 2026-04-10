@@ -1,0 +1,52 @@
+---
+editor_options: 
+  chunk_output_type: console
+---
+
+# Propensity Score Balance Plots
+
+```{r psa-balance-treat, echo=FALSE, results='hide', fig.cap='Covariate balance between DAACS feedback and assessment only'}
+covs <- ec.combined2[rows_treat, all.vars(ec.ps.formu)[-1]]
+covs <- PSAgraphics::cv.trans.psa(covs)[[1]]
+par(mar=c(5,20,5,5))
+PSAgraphics::cv.bal.psa(
+	covariates = covs,
+	treatment = ec.combined2[rows_treat,]$TreatDAACS,
+	propensity = ec.combined2[rows_treat,]$ps,
+	strata = ec.combined2[rows_treat,]$strata
+)
+```
+
+
+```{r psa-balance-control, echo=FALSE, results='hide', fig.cap='Covariate balance between DAACS feedback and treatment'}
+covs <- ec.combined2[rows_control, all.vars(ec.ps.formu)[-1]]
+covs <- PSAgraphics::cv.trans.psa(covs)[[1]]
+par(mar=c(5,20,5,5))
+PSAgraphics::cv.bal.psa(
+	covariates = covs,
+	treatment = ec.combined2[rows_control,]$TreatDAACS,
+	propensity = ec.combined2[rows_control,]$ps,
+	strata = ec.combined2[rows_control,]$strata
+)
+```
+
+## Individual covariate balance plots
+
+```{r, echo=FALSE}
+rows <- ec.combined2$TreatLevels %in% c('Feedback', 'Assessment Only')
+for(i in all.vars(ec.ps.formu)[-1]) {
+	# png(filename = paste0('../figures/PSA-Balance-', i, '.png'))
+	if(is.numeric(ec.combined2[,i])) {
+		PSAgraphics::box.psa(ec.combined2[rows,i],
+							 strata = ec.combined2[rows,]$strata,
+							 treatment = ec.combined2[rows,]$TreatDAACS,
+							 main = i)
+	} else {
+		PSAgraphics::cat.psa(ec.combined2[rows,i],
+							 strata = ec.combined2[rows,]$strata,
+							 treatment = ec.combined2[rows,]$TreatDAACS,
+							 main = i)
+	}
+	# dev.off()
+}
+```
